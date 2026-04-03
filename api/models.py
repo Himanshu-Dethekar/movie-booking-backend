@@ -1,38 +1,65 @@
 from django.db import models
 from django.conf import settings
+from django.contrib.auth.models import User
 
+
+# ------------------------------------------------------------
+# MOVIE
+# ------------------------------------------------------------
 class Movie(models.Model):
     title = models.CharField(max_length=255)
+    description = models.TextField()
     duration_minutes = models.PositiveIntegerField()
 
     def __str__(self):
         return self.title
 
 
-class Show(models.Model):
-    movie = models.ForeignKey(Movie, related_name='shows', on_delete=models.CASCADE)
-    screen_name = models.CharField(max_length=100)
-    date_time = models.DateTimeField()
-    total_seats = models.PositiveIntegerField()
+# ------------------------------------------------------------
+# SCREEN
+# ------------------------------------------------------------
+class Screen(models.Model):
+    name = models.CharField(max_length=100)
 
     def __str__(self):
-        return f"{self.movie.title} - {self.screen_name} - {self.date_time}"
+        return self.name
 
 
-class Booking(models.Model):
-    STATUS_CHOICES = (
-        ('booked', 'Booked'),
-        ('cancelled', 'Cancelled'),
-    )
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='bookings', on_delete=models.CASCADE)
-    show = models.ForeignKey(Show, related_name='bookings', on_delete=models.CASCADE)
-    seat_number = models.PositiveIntegerField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='booked')
-    created_at = models.DateTimeField(auto_now_add=True)
+# ------------------------------------------------------------
+# SEAT
+# ------------------------------------------------------------
+class Seat(models.Model):
+    screen = models.ForeignKey(Screen, on_delete=models.CASCADE, related_name="seats")
+    row = models.CharField(max_length=2)
+    number = models.PositiveIntegerField()
 
     class Meta:
-        unique_together = ('show', 'seat_number')
+        unique_together = ('screen', 'row', 'number')
 
     def __str__(self):
-        return f"{self.user.username} - {self.show} - Seat {self.seat_number} [{self.status}]"
+        return f"{self.row}{self.number}"
+
+
+# ------------------------------------------------------------
+# SHOW
+# ------------------------------------------------------------
+class Show(models.Model):
+    movie = models.ForeignKey(Movie, related_name="shows", on_delete=models.CASCADE)
+    screen = models.ForeignKey(Screen, related_name="shows", on_delete=models.CASCADE)
+    show_time = models.DateTimeField()
+
+    def __str__(self):
+        return f"{self.movie.title} - {self.screen.name} - {self.show_time}"
+
+
+# ------------------------------------------------------------
+# BOOKING
+# ------------------------------------------------------------
+class Booking(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    show = models.ForeignKey(Show, on_delete=models.CASCADE)
+    seats = models.ManyToManyField(Seat)
+    booked_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Booking {self.id} by {self.user.username}"
